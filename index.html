@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+    <title>Dosti Ambrosia Court Reservation</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Libraries -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        :root {
+            --c-primary: #1B4332;
+            --c-primary-hover: #14532D;
+            --c-primary-subtle: #F0FDF4;
+            --c-accent: #A3E635;
+            --c-bg: #EEF2F7;
+            --c-surface: #FFFFFF;
+            --c-surface-raised: #FAFBFC;
+            --c-surface-sunken: #F1F5F9;
+            --c-border: rgba(15,23,42,0.08);
+            --c-divider: #E2E8F0;
+            --c-text: #0F172A;
+            --c-text-secondary: #374151;
+            --c-text-muted: #64748B;
+            --c-text-faint: #94A3B8;
+            --c-success: #16A34A;
+            --c-warning: #D97706;
+            --c-error: #DC2626;
+            --font-display: 'Outfit', sans-serif;
+            --font-body: 'Inter', sans-serif;
+            --radius-lg: 16px;
+            --radius-md: 12px;
+            --radius-sm: 8px;
+        }
+
+        [data-theme="dark"] {
+            --c-bg: #080E1A;
+            --c-surface: #111827;
+            --c-surface-raised: #1A2436;
+            --c-surface-sunken: #0D1521;
+            --c-border: rgba(255,255,255,0.08);
+            --c-divider: #1E2D3D;
+            --c-text: #F1F5F9;
+            --c-text-secondary: #CBD5E1;
+            --c-text-muted: #94A3B8;
+            --c-text-faint: #475569;
+            --c-primary-subtle: #0D2818;
+        }
+
+        body {
+            font-family: var(--font-body);
+            background: var(--c-bg);
+            color: var(--c-text);
+            margin: 0;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .court-texture {
+            background-image:
+                repeating-linear-gradient(90deg, rgba(255,255,255,0.04) 0, rgba(255,255,255,0.04) 1px, transparent 1px, transparent 60px),
+                repeating-linear-gradient(0deg, rgba(255,255,255,0.04) 0, rgba(255,255,255,0.04) 1px, transparent 1px, transparent 60px);
+        }
+
+        .form-input {
+            width: 100%;
+            height: 48px;
+            padding: 0 14px;
+            border: 1.5px solid var(--c-divider);
+            border-radius: var(--radius-md);
+            font-size: 16px;
+            background: var(--c-surface-raised);
+            color: var(--c-text);
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .form-input:focus {
+            border-color: var(--c-primary);
+        }
+
+        .btn-primary {
+            background: var(--c-primary);
+            color: white;
+            font-weight: 700;
+            border-radius: var(--radius-md);
+            transition: all 0.2s;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: var(--c-primary-hover);
+        }
+
+        .active-tab {
+            border-bottom: 3px solid var(--c-accent);
+            color: var(--c-primary);
+            font-weight: 700;
+        }
+
+        [data-theme="dark"] .active-tab {
+            color: var(--c-accent);
+        }
+
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo, useCallback } = React;
+
+        // --- Utils & Constants ---
+        const AUTO_CANCEL_MINS = 30;
+        const ADMIN_PIN = '9876';
+
+        const SESSIONS = {
+            weekday: [
+                { start: '07:00', end: '09:00', label: 'Morning' },
+                { start: '18:00', end: '22:00', label: 'Evening' }
+            ],
+            weekend: [
+                { start: '07:00', end: '13:00', label: 'Morning' },
+                { start: '17:00', end: '23:00', label: 'Evening' }
+            ]
+        };
+
+        const timeToMinutes = (t) => {
+            const [h, m] = t.split(':').map(Number);
+            return h * 60 + m;
+        };
+
+        const minutesToTime = (m) => {
+            const h = Math.floor(m / 60);
+            const min = m % 60;
+            return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+        };
+
+        const formatTime12h = (t) => {
+            const [hStr, mStr] = t.split(':');
+            let h = parseInt(hStr);
+            const ampm = h >= 12 ? 'PM' : 'AM';
+            h = h % 12 || 12;
+            return `${h}:${mStr} ${ampm}`;
+        };
+
+        const getTodayString = () => {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        };
+
+        const formatDateDisplay = (dateStr) => {
+            if (!dateStr) return '';
+            const d = new Date(dateStr + 'T00:00:00');
+            return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+        };
+
+        const getSessions = (dateStr) => {
+            const d = new Date(dateStr + 'T00:00:00');
+            const type = (d.getDay() === 0 || d.getDay() === 6) ? 'weekend' : 'weekday';
+            return SESSIONS[type];
+        };
+
+        // --- Components ---
+
+        const BookingCard = ({ booking, isAdminMode, onStatusUpdate }) => {
+            const isPending = booking.status === 'Pending Payment';
+            return (
+                <div className={`bg-surface border rounded-xl shadow-sm mb-4 overflow-hidden ${isPending ? 'border-orange-300' : 'border-divider'}`}>
+                    <div className="p-4 bg-surface-raised border-b border-divider flex justify-between items-start">
+                        <div>
+                            <div className="font-bold text-primary dark:text-accent-dark">{booking.sport}</div>
+                            <div className="text-xs text-text-muted">{booking.flatNumber} · {booking.residentName}</div>
+                        </div>
+                        <div className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
+                            booking.status === 'Confirmed' ? 'bg-green-100 text-green-700 border-green-200' :
+                            booking.status === 'Cancelled' ? 'bg-red-100 text-red-700 border-red-200' :
+                            'bg-orange-100 text-orange-700 border-orange-200'
+                        }`}>
+                            {booking.status.toUpperCase()}
+                        </div>
+                    </div>
+                    <div className="p-4 flex justify-between items-center text-sm">
+                        <div className="space-y-1">
+                            <div>📅 {formatDateDisplay(booking.date)}</div>
+                            <div>🕒 {booking.startTimeDisplay} – {booking.endTimeDisplay} ({booking.playerCount} players)</div>
+                        </div>
+                        <div className="text-right">
+                            <div className="font-bold text-lg">₹{booking.totalAmount}</div>
+                            <div className="text-[10px] font-mono opacity-50">{booking.bookingId}</div>
+                        </div>
+                    </div>
+                    {isPending && !isAdminMode && (
+                        <div className="bg-orange-50 p-2 text-center text-[10px] font-bold text-orange-700 border-t border-orange-200">
+                            Unpaid — Pay via UPI or Cash within 30 mins to avoid auto-cancellation.
+                        </div>
+                    )}
+                    {isAdminMode && isPending && (
+                        <div className="p-4 pt-0 flex gap-2">
+                            <button onClick={() => onStatusUpdate(booking.bookingId, 'Confirmed')} className="flex-1 bg-green-600 text-white py-2 rounded-lg text-xs font-bold">Approve Payment</button>
+                            <button onClick={() => onStatusUpdate(booking.bookingId, 'Cancelled')} className="bg-red-50 text-red-600 border border-red-200 px-4 py-2 rounded-lg text-xs font-bold">Cancel</button>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [tab, setTab] = useState('book');
+            const [theme, setTheme] = useState('light');
+            const [bookings, setBookings] = useState([]);
+            const [lastBooking, setLastBooking] = useState(null);
+            const [adminLogged, setAdminLogged] = useState(false);
+            const [pin, setPin] = useState('');
+
+            // Booking Form State
+            const [fFlat, setFFlat] = useState('');
+            const [fName, setFName] = useState('');
+            const [fSport, setFSport] = useState('');
+            const [fPlayers, setFPlayers] = useState(2);
+            const [fDate, setFDate] = useState(getTodayString());
+            const [fStart, setFStart] = useState('');
+            const [fEnd, setFEnd] = useState('');
+            const [fGuest, setFGuest] = useState(false);
+            const [fPaddles, setFPaddles] = useState(0);
+
+            // Time Options logic
+            const startOptions = useMemo(() => {
+                const sessions = getSessions(fDate);
+                const opts = [];
+                sessions.forEach(s => {
+                    let cur = timeToMinutes(s.start);
+                    const end = timeToMinutes(s.end);
+                    while(cur <= end - 30) {
+                        const t = minutesToTime(cur);
+                        const isTaken = bookings.some(b => b.date === fDate && b.status !== 'Cancelled' && timeToMinutes(t) < timeToMinutes(b.endTime24) && timeToMinutes(t) + 30 > timeToMinutes(b.startTime24));
+                        opts.push({ val: t, display: formatTime12h(t), taken: isTaken });
+                        cur += 30;
+                    }
+                });
+                return opts;
+            }, [fDate, bookings]);
+
+            const endOptions = useMemo(() => {
+                if(!fStart) return [];
+                const sessions = getSessions(fDate);
+                const session = sessions.find(s => timeToMinutes(fStart) >= timeToMinutes(s.start) && timeToMinutes(fStart) < timeToMinutes(s.end));
+                if(!session) return [];
+                const opts = [];
+                [30, 60, 90, 120].forEach(dur => {
+                    const endMin = timeToMinutes(fStart) + dur;
+                    if (endMin <= timeToMinutes(session.end)) {
+                        const t = minutesToTime(endMin);
+                        const isTaken = bookings.some(b => b.date === fDate && b.status !== 'Cancelled' && timeToMinutes(fStart) < timeToMinutes(b.endTime24) && endMin > timeToMinutes(b.startTime24));
+                        opts.push({ val: t, display: `${formatTime12h(t)} (${dur} min)`, taken: isTaken });
+                    }
+                });
+                return opts;
+            }, [fStart, fDate, bookings]);
+
+            const cost = useMemo(() => {
+                if(!fStart || !fEnd) return 0;
+                const dur = timeToMinutes(fEnd) - timeToMinutes(fStart);
+                const rate = fGuest ? 200 : 100;
+                return (dur / 30) * rate + (fPaddles * 25);
+            }, [fStart, fEnd, fGuest, fPaddles]);
+
+            // Auto-cancel effect
+            useEffect(() => {
+                const interval = setInterval(() => {
+                    const now = new Date().getTime();
+                    setBookings(prev => prev.map(b => {
+                        if (b.status === 'Pending Payment') {
+                            const elapsedSec = (now - new Date(b.createdAt).getTime()) / 1000;
+                            if (elapsedSec >= AUTO_CANCEL_MINS * 60) {
+                                return { ...b, status: 'Cancelled' };
+                            }
+                        }
+                        return b;
+                    }));
+                }, 10000);
+                return () => clearInterval(interval);
+            }, []);
+
+            const submitBooking = () => {
+                const booking = {
+                    bookingId: `DA-2026-${String(bookings.length + 1).padStart(3, '0')}`,
+                    flatNumber: fFlat.toUpperCase(),
+                    residentName: fName,
+                    sport: fSport,
+                    playerCount: fPlayers,
+                    date: fDate,
+                    startTime24: fStart,
+                    endTime24: fEnd,
+                    startTimeDisplay: formatTime12h(fStart),
+                    endTimeDisplay: formatTime12h(fEnd),
+                    duration: timeToMinutes(fEnd) - timeToMinutes(fStart),
+                    hasGuest: fGuest,
+                    paddles: fPaddles,
+                    totalAmount: cost,
+                    status: 'Pending Payment',
+                    createdAt: new Date().toISOString()
+                };
+                setBookings([...bookings, booking]);
+                setLastBooking(booking);
+                // Reset form
+                setFFlat(''); setFName(''); setFSport(''); setFStart(''); setFEnd(''); setFPlayers(2);
+            };
+
+            const sortedAdminList = useMemo(() => {
+                const statusOrder = { 'Pending Payment': 1, 'Confirmed': 2, 'Cancelled': 3 };
+                return [...bookings].sort((a,b) => {
+                    if (statusOrder[a.status] !== statusOrder[b.status]) return statusOrder[a.status] - statusOrder[b.status];
+                    if (a.date !== b.date) return a.date > b.date ? 1 : -1;
+                    return timeToMinutes(a.startTime24) - timeToMinutes(b.startTime24);
+                });
+            }, [bookings]);
+
+            return (
+                <div className="max-w-[640px] mx-auto min-h-screen flex flex-col">
+                    {/* Header */}
+                    <header className="bg-primary p-4 court-texture text-white flex justify-between items-center sticky top-0 z-50">
+                        <div className="flex items-center gap-2">
+                            <div className="w-8 h-8 border-2 border-accent rounded-sm flex items-center justify-center p-1">
+                                <div className="w-full h-full border-l-2 border-accent"></div>
+                            </div>
+                            <h1 className="font-display font-bold text-sm md:text-base">Dosti Ambrosia Court</h1>
+                        </div>
+                        <button onClick={() => {
+                            const nt = theme === 'light' ? 'dark' : 'light';
+                            setTheme(nt); document.documentElement.setAttribute('data-theme', nt);
+                        }} className="p-2 opacity-80">{theme === 'light' ? '🌙' : '☀️'}</button>
+                    </header>
+
+                    {/* Nav */}
+                    <nav className="bg-white dark:bg-gray-900 sticky top-[64px] z-40 flex shadow-sm border-b border-divider overflow-x-auto scrollbar-hide">
+                        {['book', 'mybookings', 'schedule', 'admin', 'rules'].map(t => (
+                            <button key={t} onClick={() => setTab(t)} className={`flex-1 py-3 px-2 text-xs font-semibold whitespace-nowrap ${tab === t ? 'active-tab' : 'opacity-50'}`}>
+                                {t.toUpperCase()}
+                            </button>
+                        ))}
+                    </nav>
+
+                    {/* Content */}
+                    <main className="p-4 flex-1">
+                        {tab === 'book' && (
+                            lastBooking ? (
+                                <div className="animate-in fade-in zoom-in duration-300">
+                                    <div className="bg-orange-50 border-l-4 border-orange-500 p-4 rounded-lg mb-6">
+                                        <h2 className="font-bold text-orange-800 text-lg mb-1">⚠ PAYMENT REQUIRED</h2>
+                                        <p className="text-sm text-orange-700">Pay <strong>₹{lastBooking.totalAmount}</strong> via <strong>UPI or Cash</strong> to the Manager within <strong>30 minutes</strong> or the slot will be auto-cancelled.</p>
+                                    </div>
+                                    <div className="bg-white border rounded-xl overflow-hidden shadow-sm">
+                                        <div className="p-4 border-b flex justify-between bg-gray-50 uppercase text-[10px] font-black tracking-widest text-gray-500">
+                                            <span>Voucher</span> <span>{lastBooking.bookingId}</span>
+                                        </div>
+                                        <div className="p-5 space-y-3 text-sm">
+                                            <div className="flex justify-between"><span>Sport</span><b>{lastBooking.sport}</b></div>
+                                            <div className="flex justify-between"><span>Players</span><b>{lastBooking.playerCount}</b></div>
+                                            <div className="flex justify-between"><span>Date</span><b>{formatDateDisplay(lastBooking.date)}</b></div>
+                                            <div className="flex justify-between"><span>Time</span><b>{lastBooking.startTimeDisplay} – {lastBooking.endTimeDisplay}</b></div>
+                                            <div className="pt-3 mt-3 border-t border-dashed flex justify-between text-xl font-bold text-primary">
+                                                <span>Total Due</span> <span>₹{lastBooking.totalAmount}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <button onClick={() => setLastBooking(null)} className="w-full mt-6 bg-primary text-white py-4 rounded-xl font-bold">New Booking</button>
+                                </div>
+                            ) : (
+                                <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border border-divider overflow-hidden">
+                                    <div className="bg-primary p-6 court-texture text-white"><h2 className="font-display font-bold text-xl">Book a Court</h2></div>
+                                    <div className="p-6 space-y-5">
+                                        <div><label className="text-[10px] font-bold uppercase text-text-muted mb-1 block">Flat Number</label><input type="text" className="form-input" value={fFlat} onChange={e => setFFlat(e.target.value.toUpperCase())} /></div>
+                                        <div><label className="text-[10px] font-bold uppercase text-text-muted mb-1 block">Resident Name</label><input type="text" className="form-input" value={fName} onChange={e => setFName(e.target.value)} /></div>
+                                        <div><label className="text-[10px] font-bold uppercase text-text-muted mb-1 block">Sport</label>
+                                            <div className="grid grid-cols-2 gap-3">
+                                                {['Pickleball', 'Badminton'].map(s => <button key={s} onClick={() => setFSport(s)} className={`py-4 rounded-xl border-2 font-bold transition-all ${fSport === s ? 'bg-primary-subtle border-primary text-primary' : 'border-divider text-gray-400'}`}>{s}</button>)}
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label className="text-[10px] font-bold uppercase text-text-muted mb-1 block">Players</label>
+                                            <div className="flex items-center gap-4">
+                                                <div className="flex items-center bg-gray-50 rounded-lg p-1 border">
+                                                    <button onClick={() => setFPlayers(Math.max(1, fPlayers - 1))} className="w-8 h-8 font-bold">-</button>
+                                                    <span className="w-10 text-center font-bold">{fPlayers}</span>
+                                                    <button onClick={() => setFPlayers(Math.min(8, fPlayers + 1))} className="w-8 h-8 font-bold">+</button>
+                                                </div>
+                                                <span className="text-xs text-gray-400 italic">Min 1, Max 8</span>
+                                            </div>
+                                        </div>
+                                        <div className="grid grid-cols-3 gap-3">
+                                            <div><label className="text-[10px] font-bold uppercase text-text-muted mb-1 block">Date</label><input type="date" className="form-input px-2" value={fDate} onChange={e => setFDate(e.target.value)} min={getTodayString()} /></div>
+                                            <div><label className="text-[10px] font-bold uppercase text-text-muted mb-1 block">Start</label><select className="form-input px-2" value={fStart} onChange={e => setFStart(e.target.value)}><option value="">Select</option>{startOptions.map(o => <option key={o.val} value={o.val} disabled={o.taken}>{o.display}{o.taken ? ' (Taken)' : ''}</option>)}</select></div>
+                                            <div><label className="text-[10px] font-bold uppercase text-text-muted mb-1 block">End</label><select className="form-input px-2" value={fEnd} onChange={e => setFEnd(e.target.value)} disabled={!fStart}><option value="">Select</option>{endOptions.map(o => <option key={o.val} value={o.val} disabled={o.taken}>{o.display}</option>)}</select></div>
+                                        </div>
+                                        {cost > 0 && <div className="p-4 bg-green-50 rounded-xl border border-green-100 flex justify-between items-center font-bold text-primary"><span>Total Amount</span><span>₹{cost}</span></div>}
+                                        <button disabled={!fFlat || !fName || !fSport || !fStart || !fEnd} onClick={submitBooking} className="w-full bg-primary text-white py-4 rounded-xl font-bold shadow-md disabled:opacity-30">Reserve Court</button>
+                                    </div>
+                                </div>
+                            )
+                        )}
+
+                        {tab === 'mybookings' && (
+                            <div>
+                                <h2 className="font-display font-bold text-lg mb-4">My Reservations</h2>
+                                {bookings.length > 0 ? (
+                                    bookings.map((b, i) => <BookingCard key={i} booking={b} />)
+                                ) : (
+                                    <div className="text-center py-20 text-gray-400">No bookings yet.</div>
+                                )}
+                            </div>
+                        )}
+
+                        {tab === 'admin' && (
+                            !adminLogged ? (
+                                <div className="max-w-[320px] mx-auto mt-10 p-6 bg-white rounded-2xl shadow-xl border text-center">
+                                    <h3 className="font-bold text-lg mb-4">Manager Access</h3>
+                                    <input type="password" value={pin} onChange={e => setPin(e.target.value)} className="form-input text-center mb-4" placeholder="Enter PIN" />
+                                    <button onClick={() => pin === ADMIN_PIN ? setAdminLogged(true) : alert('Wrong PIN')} className="w-full bg-primary text-white py-3 rounded-lg font-bold">Login</button>
+                                </div>
+                            ) : (
+                                <div>
+                                    <div className="flex justify-between items-center mb-6">
+                                        <h3 className="font-display font-bold text-xl">Dashboard</h3>
+                                        <button onClick={() => setAdminLogged(false)} className="text-red-500 font-bold text-sm">Logout</button>
+                                    </div>
+                                    <div className="space-y-8">
+                                        {['Pending Payment', 'Confirmed', 'Cancelled'].map(s => (
+                                            <div key={s}>
+                                                <h4 className="border-b-2 border-accent text-xs font-black tracking-widest text-primary mb-3 inline-block uppercase">{s}</h4>
+                                                {sortedAdminList.filter(b => b.status === s).map(b => (
+                                                    <BookingCard key={b.bookingId} booking={b} isAdminMode={true} onStatusUpdate={(id, n) => setBookings(prev => prev.map(x => x.bookingId === id ? {...x, status: n} : x))} />
+                                                ))}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )
+                        )}
+
+                        {tab === 'rules' && (
+                            <div className="bg-white border p-6 rounded-2xl space-y-4 text-sm leading-relaxed">
+                                <h2 className="font-display font-bold text-lg border-b-4 border-accent inline-block">SOPs & Guidelines</h2>
+                                <p>1. Maximum booking duration is 2 hours per day per flat.</p>
+                                <p>2. Unpaid bookings are automatically cancelled after 30 minutes.</p>
+                                <p>3. Payments must be made via **UPI or Cash** only.</p>
+                                <p>4. Non-marking shoes are mandatory on the court.</p>
+                                <p>5. Maximum of 8 players allowed per booking slot.</p>
+                                <p className="italic text-gray-500 mt-4 px-2 border-l-2">Residents must ensure that the number of players using the court matches the booking details entered in the app.</p>
+                            </div>
+                        )}
+                    </main>
+
+                    <footer className="p-4 text-center text-[10px] text-gray-400 font-medium">© 2026 Dosti Ambrosia Residents Welfare</footer>
+                </div>
+            )
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
